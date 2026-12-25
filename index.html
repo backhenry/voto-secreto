@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Voto secreto da galera</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Vote em cada categoria. Ninguém fica sabendo em quem você votou.">
+<meta property="og:title" content="Voto secreto da galera">
+<meta property="og:description" content="Vote em cada categoria. Ninguém fica sabendo em quem você votou.">
+<meta name="theme-color" content="#ffd60a">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..900&display=swap">
+<style>
+:root{color-scheme:light;--bg:#ffd60a;--ink:#1a1206;--pink:#d6004f;--paper:#fffdf3;--line:#1a1206}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 Archivo,system-ui,sans-serif}
+main{max-width:600px;margin:auto;padding:24px 16px 64px}
+h1{font-size:clamp(36px,10vw,52px);line-height:1;font-weight:900;font-stretch:80%;margin:12px 0;overflow-wrap:anywhere}
+h2{font-size:22px;line-height:1.2;font-weight:800;margin:0 0 4px}
+p{margin:0 0 16px}
+svg{display:block;width:100%;height:auto}
+section{background:var(--paper);border:2px solid var(--line);border-radius:14px;padding:18px;margin:16px 0}
+button,.btn{font:inherit;font-weight:700;min-height:48px;padding:10px 18px;border-radius:10px;border:2px solid var(--line);background:var(--paper);color:var(--ink);cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
+.main{background:var(--pink);color:#fff;width:100%;font-size:19px;min-height:56px}
+button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid var(--pink);outline-offset:3px}
+.main:focus-visible{outline-color:var(--ink)}
+label{font-weight:700;display:block}
+input{font:inherit;width:100%;min-height:48px;padding:10px 12px;border:2px solid var(--line);border-radius:10px;background:#fff;color:var(--ink)}
+.row{display:flex;gap:8px;margin-top:8px}.row input{flex:1}
+.wrap{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.chip{background:var(--bg);min-height:44px;padding:6px 12px;overflow-wrap:anywhere;text-align:left}
+.idea{border-style:dashed;font-weight:500;min-height:44px;padding:6px 12px}
+.people{display:grid;gap:10px;margin:20px 0}
+.people button{justify-content:flex-start;text-align:left;font-size:19px;min-height:58px;overflow-wrap:anywhere}
+.people [aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.bar{height:10px;border:2px solid var(--line);border-radius:9px;background:var(--paper);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--pink)}
+.err{font-weight:700;color:#a30036;margin-top:12px}.err:empty{display:none}
+.num{font-size:88px;line-height:.9;font-weight:900;font-stretch:80%}
+.small{font-size:15px}
+.win{font-size:clamp(30px,8vw,44px);line-height:1.05;font-weight:900;font-stretch:80%;color:var(--pink);margin:8px 0 0;overflow-wrap:anywhere}
+.win:focus{outline:0}
+.pop{animation:pop .45s cubic-bezier(.2,1.6,.4,1)}
+@keyframes pop{from{transform:scale(.6);opacity:0}}
+@media(prefers-reduced-motion:reduce){.pop{animation:none}}
+dl{margin:0}dt{font-size:15px}dd{margin:0 0 12px;font-weight:800;overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<main id="app"><h1>Carregando…</h1></main>
+<script>
+{
+const API = "https://jxcudevhtaiatwejlowp.supabase.co", KEY = "sb_publishable_xqgajzz5DUST1aZ4FBqDCQ_X_1x8mV0";
+const app = document.getElementById("app");
+const IDEAS = ["Mais fofoqueiro", "Mais atrasado", "Mais dramático", "Melhor risada", "Rei do rolê furado", "Mais competitivo"];
+const ART = `<svg viewBox="0 -12 560 242" role="img" aria-label="Urna com um voto entrando">
+<path d="M70 230 100 92h360l30 138z" fill="#d6004f"/><path d="M350 92h110l30 138H372z" fill="#a8003e"/>
+<path d="M84 68h392l12 34H72z" fill="#1a1206"/><path d="M190 80h180v9H190z" fill="#ffd60a"/>
+<g transform="rotate(-5 280 40)"><path d="M208 4h144v78H208z" fill="#fffdf3" stroke="#1a1206" stroke-width="4"/><path d="m208 4 72 44 72-44" fill="none" stroke="#1a1206" stroke-width="4"/><circle cx="280" cy="48" r="12" fill="#d6004f"/></g>
+<path d="M180 89h200v13H180z" fill="#1a1206"/>
+<text x="232" y="190" text-anchor="middle" font-family="Archivo,sans-serif" font-weight="900" font-size="62" fill="#fffdf3">SHHH</text></svg>`;
+const MSG = {
+  ja_votou: "Este aparelho já votou.", encerrada: "A votação já foi encerrada.",
+  poucos_votos: "Precisa de pelo menos 3 votos para encerrar. Com menos que isso, daria para descobrir quem votou em quem.",
+  sem_permissao: "Só quem criou a votação pode encerrar.", nao_encontrada: "Votação não encontrada.",
+  dados_invalidos: "Confira os campos e tente de novo."
+};
+
+const store = {
+  get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
+};
+let device = store.get("device");
+if (!device) { device = crypto.randomUUID(); store.set("device", device); }
+
+const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt()};`);
+const $ = s => app.querySelector(s);
+const say = t => { const e = $(".err"); if (e) e.textContent = t; };
+const plural = n => n === 1 ? "pessoa já votou" : "pessoas já votaram";
+
+async function rpc(fn, args) {
+  let r;
+  try {
+    r = await fetch(`${API}/rest/v1/rpc/${fn}`, {
+      method: "POST", headers: { apikey: KEY, "Content-Type": "application/json" }, body: JSON.stringify(args)
+    });
+  } catch { throw { text: "Sem conexão. Tente de novo." }; }
+  const body = await r.text();
+  if (r.ok) return body ? JSON.parse(body) : null;
+  let code; try { code = JSON.parse(body).message; } catch {}
+  throw { code, text: MSG[code] || "Algo deu errado. Tente de novo." };
+}
+
+// Troca de tela: leva a leitura para o topo.
+function show(html) { app.innerHTML = html; scrollTo(0, 0); }
+
+/* Criar votação */
+function home() {
+  const d = store.get("draft") || { title: "", cats: ["Mais fofoqueiro"], people: [] };
+  const lists = { cats: "categoria", people: "pessoa" };
+  show(`${ART}<h1>Voto secreto da galera</h1>
+  <p>Crie as categorias, mande o link no grupo e revele os ganhadores no final. Ninguém descobre quem votou em quem.</p>
+  <section><label for="title">Nome da votação</label><div class="row"><input id="title" maxlength="80" placeholder="Prêmio da firma 2026"></div></section>
+  <section><h2>Categorias</h2><form class="row" data-l="cats"><input id="cats" maxlength="60" aria-label="Nova categoria" placeholder="Nova categoria" enterkeyhint="done"><button>Incluir</button></form>
+  <div class="wrap" id="l-cats"></div><p class="small" style="margin:16px 0 0">Ideias para incluir:</p><div class="wrap" id="ideas"></div></section>
+  <section><h2>Quem pode ser votado</h2><form class="row" data-l="people"><input id="people" maxlength="600" aria-label="Nome da pessoa" placeholder="Ana, Beto, Carla" enterkeyhint="done"><button>Incluir</button></form>
+  <div class="wrap" id="l-people"></div></section>
+  <button class="main" id="go">Criar votação</button><p class="err" role="alert"></p>`);
+  const title = $("#title"); title.value = d.title;
+  const draw = () => {
+    store.set("draft", d);
+    for (const k in lists) $("#l-" + k).innerHTML = d[k].map((x, i) =>
+      `<button class="chip" data-k="${k}" data-i="${i}" aria-label="Remover ${esc(x)}">${esc(x)} ✕</button>`).join("");
+    $("#ideas").innerHTML = IDEAS.filter(x => !d.cats.includes(x)).map(x => `<button class="idea">${x}</button>`).join("");
+  };
+  const add = (k, text) => {
+    const names = (k === "people" ? text.split(/[,;\n]/) : [text]).map(x => x.trim().slice(0, 60)).filter(Boolean);
+    for (const n of names) if (!d[k].some(x => x.toLowerCase() === n.toLowerCase())) d[k].push(n);
+  };
+  const flush = () => { for (const k in lists) { add(k, $("#" + k).value); $("#" + k).value = ""; } draw(); };
+  title.oninput = () => { d.title = title.value; store.set("draft", d); };
+  app.querySelectorAll("form").forEach(f => f.onsubmit = e => {
+    e.preventDefault(); const i = f.querySelector("input"); add(f.dataset.l, i.value); i.value = ""; draw(); i.focus();
+  });
+  app.querySelectorAll(".wrap").forEach(w => w.onclick = e => {
+    const b = e.target.closest("button"); if (!b) return;
+    if (b.className === "idea") add("cats", b.textContent); else d[b.dataset.k].splice(b.dataset.i, 1);
+    draw();
+  });
+  $("#go").onclick = async e => {
+    flush();
+    if (!d.title.trim()) { say("Dê um nome para a votação."); return title.focus(); }
+    if (!d.cats.length) return say("Inclua pelo menos uma categoria.");
+    if (d.people.length < 2) return say("Inclua pelo menos duas pessoas.");
+    if (d.cats.length > 30 || d.people.length > 100) return say("O limite é de 30 categorias e 100 pessoas.");
+    const b = e.target; b.disabled = true; say("");
+    try {
+      const r = await rpc("create_poll", { p_title: d.title, p_categories: d.cats, p_people: d.people });
+      store.set("key:" + r.id, r.key); store.set("draft", null);
+      location.hash = r.id + "/painel";
+    } catch (x) { say(x.text); b.disabled = false; }
+  };
+  draw();
+}
+
+/* Painel de quem criou */
+function panel(id, p) {
+  const link = location.origin + location.pathname + "#" + id;
+  const adminLink = link + "/painel/" + store.get("key:" + id);
+  show(`<h1>${esc(p.title)}</h1>
+  <section><div class="num" id="n">${p.ballots}</div><p id="nl">${plural(p.ballots)}</p>
+  <p class="small" style="margin:0">Nem você vê as escolhas ou a parcial. Se houver mais votos do que pessoas no grupo, alguém votou em dois aparelhos.</p></section>
+  <section><h2>Chame a galera</h2><p>Mande este link no grupo:</p><input id="link" readonly aria-label="Link da votação" value="${esc(link)}">
+  <div class="wrap"><button data-copy="${esc(link)}">Copiar link</button>
+  <a class="btn" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(`Vote em "${p.title}". O voto é secreto: ${link}`)}">Enviar no WhatsApp</a>
+  <a class="btn" href="#${id}">Votar também</a></div></section>
+  <section><h2>Encerrar e revelar</h2><p>Depois de encerrar, ninguém mais vota e os ganhadores aparecem para todo mundo. Não dá para reabrir.</p>
+  <button class="main" id="end">Encerrar votação</button><p class="err" role="alert"></p></section>
+  <section><h2>Seu link de organizador</h2><p>Guarde para encerrar por outro aparelho. Não mande no grupo.</p><button data-copy="${esc(adminLink)}">Copiar link de organizador</button></section>`);
+  app.querySelectorAll("[data-copy]").forEach(b => b.onclick = async () => {
+    const t = b.textContent;
+    try { await navigator.clipboard.writeText(b.dataset.copy); b.textContent = "Copiado"; } catch { b.textContent = "Não deu para copiar"; }
+    setTimeout(() => b.textContent = t, 1800);
+  });
+  let sure = false;
+  $("#end").onclick = async e => {
+    const b = e.target;
+    if (!sure) { sure = true; b.textContent = "Toque de novo para confirmar"; setTimeout(() => { sure = false; b.textContent = "Encerrar votação"; }, 5000); return; }
+    b.disabled = true;
+    try { await rpc("close_poll", { p_id: id, p_key: store.get("key:" + id) }); route(); }
+    catch (x) { say(x.text); b.disabled = false; }
+  };
+  watch(id, q => { if (q.closed) return true; $("#n").textContent = q.ballots; $("#nl").textContent = plural(q.ballots); });
+}
+
+/* Votar */
+function vote(id, p) {
+  const picks = {}; let i = -1;
+  const step = () => {
+    const n = p.categories.length;
+    if (i < 0) {
+      show(`${ART}<h1>${esc(p.title)}</h1><p>${n === 1 ? "É 1 categoria" : `São ${n} categorias`}. Seu voto entra só na soma, sem seu nome e sem registro da sua escolha.</p><button class="main" id="next">Começar a votar</button>`);
+    } else if (i < n) {
+      const c = p.categories[i];
+      show(`<div class="bar" role="progressbar" aria-label="Progresso" aria-valuemin="0" aria-valuemax="${n}" aria-valuenow="${i + 1}"><i style="width:${(i + 1) / n * 100}%"></i></div>
+      <p class="small" style="margin:12px 0 0">Categoria ${i + 1} de ${n}</p><h1 tabindex="-1">${esc(c.name)}</h1>
+      <div class="people">${p.people.map(x => `<button data-p="${x.id}" aria-pressed="${picks[c.id] === x.id}">${esc(x.name)}</button>`).join("")}</div><button id="back">Voltar</button>`);
+      app.querySelectorAll("[data-p]").forEach(b => b.onclick = () => { picks[c.id] = +b.dataset.p; i++; step(); });
+    } else {
+      show(`<h1>Confira seus votos</h1><p>Depois de enviar, não dá para mudar.</p><section><dl>${p.categories.map(c =>
+        `<dt>${esc(c.name)}</dt><dd>${esc(p.people.find(x => x.id === picks[c.id]).name)}</dd>`).join("")}</dl></section>
+        <button class="main" id="send">Enviar voto secreto</button><p class="err" role="alert"></p><p></p><button id="back">Voltar e mudar</button>`);
+      $("#send").onclick = async e => {
+        e.target.disabled = true; $("#back").disabled = true;
+        try { await rpc("cast_vote", { p_id: id, p_device: device, p_choices: picks }); route(); }
+        catch (x) { if (x.code === "ja_votou" || x.code === "encerrada") return route(); say(x.text); e.target.disabled = false; $("#back").disabled = false; }
+      };
+    }
+    const next = $("#next"), back = $("#back");
+    if (next) next.onclick = () => { i++; step(); };
+    if (back) back.onclick = () => { i--; step(); };
+  };
+  step();
+}
+
+function waiting(id, p) {
+  show(`${ART}<h1>Voto guardado</h1><p>Os ganhadores de <b>${esc(p.title)}</b> aparecem aqui quando a votação for encerrada.</p>
+  <section><div class="num" id="n">${p.ballots}</div><p id="nl" style="margin:0">${plural(p.ballots)}</p></section>
+  ${store.get("key:" + id) ? `<a class="btn" href="#${id}/painel">Ir para o painel</a>` : ""}`);
+  watch(id, q => { if (q.closed) return true; $("#n").textContent = q.ballots; $("#nl").textContent = plural(q.ballots); });
+}
+
+/* Resultado */
+function results(p) {
+  show(`<h1>${esc(p.title)}</h1><p>Votação encerrada. Abra os envelopes.</p>${p.categories.map(c =>
+    `<section><h2>${esc(c.name)}</h2><div aria-live="polite"><button class="main" data-c="${c.id}">Abrir envelope</button></div></section>`).join("")}
+    ${p.categories.length > 1 ? `<button id="all">Abrir todos</button> ` : ""}<a class="btn" href="#">Criar outra votação</a>`);
+  const open = b => {
+    const w = p.winners[b.dataset.c];
+    b.parentNode.innerHTML = `${w.length > 1 ? '<p class="small" style="margin:0">Empate</p>' : ""}<p class="win pop">${w.map(esc).join("<br>")}</p>`;
+  };
+  app.querySelectorAll("[data-c]").forEach(b => b.onclick = () => open(b));
+  if ($("#all")) $("#all").onclick = e => { app.querySelectorAll("[data-c]").forEach(open); e.target.remove(); };
+}
+
+/* Navegação */
+let timer, run = 0;
+const load = id => rpc("get_poll", { p_id: id, p_device: device });
+function watch(id, update) {
+  const mine = run;
+  timer = setInterval(async () => {
+    if (document.hidden) return;
+    try { const q = await load(id); if (mine === run && q && update(q)) route(); } catch {}
+  }, 6000);
+}
+async function route() {
+  clearInterval(timer); const mine = ++run;
+  const [id, view, key] = location.hash.slice(1).split("/");
+  if (!id) return home();
+  if (key) { store.set("key:" + id, key); history.replaceState(null, "", `#${id}/painel`); }
+  let p;
+  try { p = await load(id); }
+  catch (x) {
+    if (mine !== run) return;
+    show(`<h1>Não abriu</h1><p>${x.text}</p><button class="main" id="again">Tentar de novo</button>`);
+    $("#again").onclick = route; return;
+  }
+  if (mine !== run) return;
+  if (!p) return show(`<h1>Votação não encontrada</h1><p>Confira se o link veio completo.</p><a class="btn" href="#">Criar uma votação</a>`);
+  if (p.closed) return results(p);
+  if (view === "painel" && store.get("key:" + id)) return panel(id, p);
+  p.voted ? waiting(id, p) : vote(id, p);
+}
+addEventListener("hashchange", route);
+route();
+}
+</script>
+</body>
+</html>
