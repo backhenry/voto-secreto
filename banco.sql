@@ -91,7 +91,17 @@ returns json language sql stable security definer set search_path = '' as $$
       from public.categories c where c.poll_id = q.id),
     'people', (select json_agg(json_build_object('id', p.pos, 'name', p.name) order by p.pos)
       from public.people p where p.poll_id = q.id),
-    -- Só depois de encerrar, e só os nomes: a contagem nunca sai do banco.
+    -- Pódio com a contagem, só depois de encerrar. Empate divide a mesma posição.
+    'podium', case when q.closed then (
+      select json_object_agg(c.category, c.places) from (
+        select g.category, json_agg(json_build_object('place', g.place, 'votes', g.votes, 'names', g.names) order by g.place) places
+        from (select t.category, t.place, t.votes, json_agg(p.name order by p.pos) names
+              from (select *, dense_rank() over (partition by category order by votes desc) place
+                    from public.tallies where poll_id = q.id and votes > 0) t
+              join public.people p on p.poll_id = q.id and p.pos = t.person
+              where t.place <= 3 group by t.category, t.place, t.votes) g
+        group by g.category) c) end,
+    -- Só os nomes dos ganhadores, para páginas abertas em versão antiga.
     'winners', case when q.closed then (
       select json_object_agg(w.category, w.names) from (
         select t.category, json_agg(p.name order by p.pos) names
