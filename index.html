@@ -15,6 +15,7 @@
 body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 Archivo,system-ui,sans-serif}
 main{max-width:600px;margin:auto;padding:24px 16px 64px}
 h1{font-size:clamp(36px,10vw,52px);line-height:1;font-weight:900;font-stretch:80%;margin:12px 0;overflow-wrap:anywhere}
+h1.long{font-size:28px;line-height:1.08;margin:8px 0}
 h2{font-size:22px;line-height:1.2;font-weight:800;margin:0 0 4px}
 p{margin:0 0 16px}
 svg{display:block;width:100%;height:auto}
@@ -30,8 +31,9 @@ input{font:inherit;width:100%;min-height:48px;padding:10px 12px;border:2px solid
 .wrap{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .chip{background:var(--bg);min-height:44px;padding:6px 12px;overflow-wrap:anywhere;text-align:left}
 .idea{border-style:dashed;font-weight:500;min-height:44px;padding:6px 12px}
-.people{display:grid;gap:10px;margin:20px 0}
-.people button{justify-content:flex-start;text-align:left;font-size:19px;min-height:58px;overflow-wrap:anywhere}
+.people{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0 16px}
+.people button{font-size:20px;line-height:1.15;min-height:84px;padding:8px;overflow-wrap:anywhere}
+.people+button{width:100%}
 .people [aria-pressed=true]{background:var(--ink);color:var(--bg)}
 .bar{height:10px;border:2px solid var(--line);border-radius:9px;background:var(--paper);overflow:hidden}
 .bar i{display:block;height:100%;background:var(--pink)}
@@ -190,7 +192,7 @@ function vote(id, p) {
     } else if (i < n) {
       const c = p.categories[i];
       show(`<div class="bar" role="progressbar" aria-label="Progresso" aria-valuemin="0" aria-valuemax="${n}" aria-valuenow="${i + 1}"><i style="width:${(i + 1) / n * 100}%"></i></div>
-      <p class="small" style="margin:12px 0 0">Categoria ${i + 1} de ${n}</p><h1 tabindex="-1">${esc(c.name)}</h1>${window.cena ? cena(c.name) : ""}
+      <p class="small" style="margin:12px 0 0">Categoria ${i + 1} de ${n}</p><h1 tabindex="-1"${c.name.length > 24 ? ' class="long"' : ""}>${esc(c.name)}</h1>${window.cena ? cena(c.name) : ""}
       <div class="people">${p.people.map(x => `<button data-p="${x.id}" aria-pressed="${picks[c.id] === x.id}">${esc(x.name)}</button>`).join("")}</div><button id="back">Voltar</button>`);
       app.querySelectorAll("[data-p]").forEach(b => b.onclick = () => { picks[c.id] = +b.dataset.p; store.set("picks:" + id, picks); i++; step(); });
     } else {

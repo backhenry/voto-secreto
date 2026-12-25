@@ -4,7 +4,7 @@ const K = "#1a1206", P = "#d6004f", W = "#fffdf3", Y = "#ffb000", B = "#2f7de1",
 const S1 = "#ffc39a", S2 = "#a8673f", S3 = "#e79a62";
 
 document.head.insertAdjacentHTML("beforeend", `<style>
-.cena{width:100%;max-width:320px;margin:0 auto;overflow:visible}
+.cena{width:100%;max-width:250px;margin:0 auto;overflow:visible}
 .cena g[style]{transform-box:fill-box}
 .cena text{stroke:none;font:900 17px Archivo,system-ui,sans-serif;text-anchor:middle}
 @keyframes bob{50%{transform:translateY(-9px)}}
