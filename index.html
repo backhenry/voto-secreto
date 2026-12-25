@@ -68,7 +68,8 @@ const MSG = {
 
 const store = {
   get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
-  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
+  del(k) { try { localStorage.removeItem(k); } catch {} }
 };
 let device = store.get("device");
 if (!device) { device = crypto.randomUUID(); store.set("device", device); }
@@ -175,17 +176,22 @@ function panel(id, p) {
 
 /* Votar */
 function vote(id, p) {
-  const picks = {}; let i = -1;
+  // As escolhas ficam só neste aparelho até o envio; route() apaga depois.
+  const saved = store.get("picks:" + id) || {}, picks = {}; let i = -1;
+  for (const c of p.categories) if (p.people.some(x => x.id === saved[c.id])) picks[c.id] = saved[c.id];
+  const done = Object.keys(picks).length;
   const step = () => {
     const n = p.categories.length;
     if (i < 0) {
-      show(`${ART}<h1>${esc(p.title)}</h1><p>${n === 1 ? "É 1 categoria" : `São ${n} categorias`}. Seu voto entra só na soma, sem seu nome e sem registro da sua escolha.</p><button class="main" id="next">Começar a votar</button>`);
+      show(`${ART}<h1>${esc(p.title)}</h1><p>${n === 1 ? "É 1 categoria" : `São ${n} categorias`}. Seu voto entra só na soma, sem seu nome e sem registro da sua escolha.</p>
+      <p>${done ? `Você já escolheu em ${done} de ${n}. Falta terminar e enviar.` : "Se precisar parar, suas escolhas ficam guardadas neste aparelho até você enviar."}</p>
+      <button class="main" id="next">${done ? "Continuar de onde parei" : "Começar a votar"}</button>`);
     } else if (i < n) {
       const c = p.categories[i];
       show(`<div class="bar" role="progressbar" aria-label="Progresso" aria-valuemin="0" aria-valuemax="${n}" aria-valuenow="${i + 1}"><i style="width:${(i + 1) / n * 100}%"></i></div>
       <p class="small" style="margin:12px 0 0">Categoria ${i + 1} de ${n}</p><h1 tabindex="-1">${esc(c.name)}</h1>
       <div class="people">${p.people.map(x => `<button data-p="${x.id}" aria-pressed="${picks[c.id] === x.id}">${esc(x.name)}</button>`).join("")}</div><button id="back">Voltar</button>`);
-      app.querySelectorAll("[data-p]").forEach(b => b.onclick = () => { picks[c.id] = +b.dataset.p; i++; step(); });
+      app.querySelectorAll("[data-p]").forEach(b => b.onclick = () => { picks[c.id] = +b.dataset.p; store.set("picks:" + id, picks); i++; step(); });
     } else {
       show(`<h1>Confira seus votos</h1><p>Depois de enviar, não dá para mudar.</p><section><dl>${p.categories.map(c =>
         `<dt>${esc(c.name)}</dt><dd>${esc(p.people.find(x => x.id === picks[c.id]).name)}</dd>`).join("")}</dl></section>
@@ -197,7 +203,7 @@ function vote(id, p) {
       };
     }
     const next = $("#next"), back = $("#back");
-    if (next) next.onclick = () => { i++; step(); };
+    if (next) next.onclick = () => { i = p.categories.findIndex(c => !picks[c.id]); if (i < 0) i = p.categories.length; step(); };
     if (back) back.onclick = () => { i--; step(); };
   };
   step();
@@ -247,6 +253,7 @@ async function route() {
   }
   if (mine !== run) return;
   if (!p) return show(`<h1>Votação não encontrada</h1><p>Confira se o link veio completo.</p><a class="btn" href="#">Criar uma votação</a>`);
+  if (p.closed || p.voted) store.del("picks:" + id);
   if (p.closed) return results(p);
   if (view === "painel" && store.get("key:" + id)) return panel(id, p);
   p.voted ? waiting(id, p) : vote(id, p);
