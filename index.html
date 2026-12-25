@@ -45,15 +45,13 @@ input{font:inherit;width:100%;min-height:48px;padding:10px 12px;border:2px solid
 .podium b{font-size:24px;font-weight:900}.podium em{font-style:normal;font-size:15px;white-space:nowrap}
 .podium .p1{background:var(--pink);color:#fff;padding-block:16px}.podium .p1 span{font-size:28px;font-weight:900;font-stretch:80%;line-height:1.05}
 .podium .p2{background:var(--bg)}
-.pop{animation:pop .45s cubic-bezier(.2,1.6,.4,1) backwards}
-@keyframes pop{from{transform:scale(.6);opacity:0}}
-@media(prefers-reduced-motion:reduce){.pop{animation:none}}
 dl{margin:0}dt{font-size:15px}dd{margin:0 0 12px;font-weight:800;overflow-wrap:anywhere}
 </style>
 </head>
 <body>
 <main id="app"><h1>Carregando…</h1></main>
 <script src="cenas.js"></script>
+<script src="palco.js"></script>
 <script>
 {
 const API = "https://jxcudevhtaiatwejlowp.supabase.co", KEY = "sb_publishable_xqgajzz5DUST1aZ4FBqDCQ_X_1x8mV0";
@@ -224,17 +222,29 @@ function waiting(id, p) {
 
 /* Resultado */
 function results(p) {
-  show(`<h1>${esc(p.title)}</h1><p>Votação encerrada. Abra os envelopes.</p>${p.categories.map(c =>
-    `<section><h2>${esc(c.name)}</h2><div aria-live="polite"><button class="main" data-c="${c.id}">Abrir envelope</button></div></section>`).join("")}
-    ${p.categories.length > 1 ? `<button id="all">Abrir todos</button> ` : ""}<a class="btn" href="#">Criar outra votação</a>`);
+  show(`<h1>${esc(p.title)}</h1><p>Votação encerrada. Aumente o som e prepare os tambores.</p>
+    <button class="main" id="start">Começar a cerimônia</button>${p.categories.map(c =>
+    `<section><h2>${esc(c.name)}</h2><div><button data-c="${c.id}">Revelar esta</button></div></section>`).join("")}
+    <div class="wrap"><button id="all">Mostrar tudo sem cerimônia</button><a class="btn" href="#">Criar outra votação</a></div>`);
+  const closed = () => [...app.querySelectorAll("[data-c]")];
   const open = b => {
-    // Revela do 3º para o 1º lugar.
-    const w = p.podium[b.dataset.c];
-    b.parentNode.innerHTML = `<ol class="podium">${w.map((x, i) =>
-      `<li class="pop p${x.place}" style="animation-delay:${(w.length - 1 - i) * .8}s"><b>${x.place}º</b><span>${x.names.map(esc).join("<br>")}</span><em>${x.votes} ${x.votes === 1 ? "voto" : "votos"}${x.names.length > 1 ? " cada" : ""}</em></li>`).join("")}</ol>`;
+    b.parentNode.innerHTML = `<ol class="podium">${p.podium[b.dataset.c].map(x =>
+      `<li class="p${x.place}"><b>${x.place}º</b><span>${x.names.map(esc).join("<br>")}</span><em>${x.votes} ${x.votes === 1 ? "voto" : "votos"}${x.names.length > 1 ? " cada" : ""}</em></li>`).join("")}</ol>`;
+    if (!closed().length) { $("#all")?.remove(); $("#start")?.remove(); }
   };
-  app.querySelectorAll("[data-c]").forEach(b => b.onclick = () => open(b));
-  if ($("#all")) $("#all").onclick = e => { app.querySelectorAll("[data-c]").forEach(open); e.target.remove(); };
+  // Uma categoria por vez; quem sai no meio do suspense encontra o envelope ainda fechado.
+  async function ceremony(b) {
+    while (b) {
+      const c = p.categories.find(x => x.id === +b.dataset.c), left = closed().filter(x => x !== b);
+      const end = await palco(c.name, p.podium[c.id], left.length > 0);
+      if (end === "saiu") return;
+      open(b); if (end !== "proxima") return;
+      b = left.find(x => +x.dataset.c > c.id) || left[0];
+    }
+  }
+  closed().forEach(b => b.onclick = () => ceremony(b));
+  $("#start").onclick = () => ceremony(closed()[0]);
+  $("#all").onclick = () => closed().forEach(open);
 }
 
 /* Navegação */
